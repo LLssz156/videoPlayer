@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"files.associations": {
+			"display_jpeg.h": "c",
+			"file_list.h": "c",
+			"all_header.h": "c"
+		}
+	}
+}
