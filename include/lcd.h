@@ -2,6 +2,7 @@
 #ifndef __LCD_H
 #define	__LCD_H
 #include <all_header.h>
+#include <theme.h>
 
 extern void lcd_draw_point(unsigned int x, unsigned int y, unsigned int color, unsigned int *lcd_fb_ptr);
 extern void clean_frame_buf(unsigned int *lcd_fb_ptr);
@@ -19,6 +20,7 @@ extern void redraw_full_sound_frame_buf(unsigned int *lcd_fb_ptr,unsigned int le
 extern void redraw_full_rate_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len);
 
 extern int open_lcd_device(unsigned int **lcd_fb_ptr);
-extern int close_lcd_device(int lcd_fd, unsigned int *lcd_fb_ptr,linklist_t head_node);
+extern void lcd_flush(void);
+extern int close_lcd_device(int lcd_fd, linklist_t head_node);
 
 #endif/*end define __LCD_H*/
