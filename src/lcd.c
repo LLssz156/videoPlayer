@@ -1,336 +1,149 @@
-/*************************************************
-Copyright (C), 2018, XuRui
-文件名: lcd.c
-作者 : 许锐  Version: Date: 2018.08.17
-功能描述: 存放对lcd的操作函数
-// 用于详细说明此程序文件完成的主要功能，与其他模块
-// 或函数的接口，输出值、取值范围、含义及参数间的控
-// 制、顺序、独立或依赖等关系
-其它内容的说明: 无
-主要函数列表:
-			void lcd_draw_point(unsigned int x, unsigned int y, unsigned int color, unsigned int *lcd_fb_ptr)
-			void clean_main_right_frame_buf(unsigned int *lcd_fb_ptr)
-			void clean_main_rate_frame_buf(unsigned int *lcd_fb_ptr)
-			void redraw_main_rate_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len)
-			void clean_main_sound_frame_buf(unsigned int *lcd_fb_ptr)
-			void redraw_main_sound_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len)
-			void clean_main_left_frame_buf(unsigned int *lcd_fb_ptr)
-			void clean_frame_buf(unsigned int *lcd_fb_ptr)
-			int open_lcd_device(unsigned int **lcd_fb_ptr)
-			int close_lcd_device(int lcd_fd, unsigned int *lcd_fb_ptr,linklist_t head_node)
-
-修改历史记录列表: 
-1. Date:
-Author:
-Modification:
-2. ...
-*************************************************/
 #include <lcd.h>
-#define FB_SIZE	SCREEN_WIDTH_MAX*SCREEN_HEIGHT_MAX*4
+#include <string.h>
 
-/***************给一个点喷漆****************/
+#define FB_SIZE (SCREEN_WIDTH_MAX*SCREEN_HEIGHT_MAX*4)
+
+static unsigned int *g_lcd_fb_ptr;
+static unsigned int *g_back_buffer;
+
 void lcd_draw_point(unsigned int x, unsigned int y, unsigned int color, unsigned int *lcd_fb_ptr)
 {
-	*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y+x) = color;
+    *(lcd_fb_ptr + SCREEN_WIDTH_MAX * y + x) = color;
 }
 
-/*********清空右屏幕，蓝屏*********/
+static void fill_rect(unsigned int *buf, int x1, int y1, int x2, int y2, unsigned int color)
+{
+    for (int y = y1; y < y2; y++)
+        for (int x = x1; x < x2; x++)
+            buf[SCREEN_WIDTH_MAX * y + x] = color;
+}
+
+static void draw_progress_bar(unsigned int *buf,
+                              int bg_x1, int bg_y1, int bg_x2, int bg_y2,
+                              int bar_x1, int bar_y1, int bar_x2, int bar_y2,
+                              int len)
+{
+    if (len > bar_x2 - bar_x1)
+        len = bar_x2 - bar_x1;
+    fill_rect(buf, bg_x1, bg_y1, bg_x2, bg_y2, COLOR_BG);
+    fill_rect(buf, bar_x1, bar_y1, bar_x2, bar_y2, COLOR_BAR_BG);
+    fill_rect(buf, bar_x1, bar_y1, bar_x1 + len, bar_y2, COLOR_BAR_FILL);
+    fill_rect(buf, bar_x1 + len - 5, bar_y1 - 5, bar_x1 + len, bar_y2 + 5, COLOR_BAR_FILL);
+}
+
+void lcd_flush(void)
+{
+    memcpy(g_lcd_fb_ptr, g_back_buffer, FB_SIZE);
+}
+
 void clean_main_right_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=0; y_s<SCREEN_HEIGHT_MAX; y_s++)
-	{
-		for(x_s=610; x_s<SCREEN_WIDTH_MAX; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;
-		}
-	}
+    fill_rect(lcd_fb_ptr, 610, 0, SCREEN_WIDTH_MAX, SCREEN_HEIGHT_MAX, COLOR_BG);
+    lcd_flush();
 }
-/*********清空进度条*********/
+
 void clean_main_rate_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=370; y_s<400; y_s++)
-	{
-		for(x_s=0; x_s<450; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;
-		}
-	}
-	for(y_s=380; y_s<390; y_s++)
-	{
-		for(x_s=25; x_s<425; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 0, 370, 450, 400, 25, 380, 425, 390, 0);
+    lcd_flush();
 }
-/**************重画视频进度条***************/
-void redraw_main_rate_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len)
+
+void redraw_main_rate_frame_buf(unsigned int *lcd_fb_ptr, unsigned int len)
 {
-	int y_s,x_s;
-	if (len > 425)
-		len = 0;
-	for(y_s=370; y_s<400; y_s++)
-	{
-		for(x_s=0; x_s<450; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;//淡蓝色
-		}
-	}
-	for(y_s=380; y_s<390; y_s++)
-	{
-		for(x_s=25; x_s<425; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;//青色
-		}
-	}
-	for(y_s=380; y_s<390; y_s++)
-	{
-		for(x_s=25; x_s<25+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; //深蓝色
-		}
-	}
-	for(y_s=375; y_s<395; y_s++)
-	{
-		for(x_s=25+len-5; x_s<25+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; //深蓝色
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 0, 370, 450, 400, 25, 380, 425, 390, len);
+    lcd_flush();
 }
-/*********清空声音条*********/
+
 void clean_main_sound_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=370; y_s<400; y_s++)
-	{
-		for(x_s=500; x_s<610; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;
-		}
-	}
-	for(y_s=380; y_s<390; y_s++)
-	{
-		for(x_s=505; x_s<605; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 500, 370, 610, 400, 505, 380, 605, 390, 0);
+    lcd_flush();
 }
 
-/**************重画声音进度条***************/
-void redraw_main_sound_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len)
+void redraw_main_sound_frame_buf(unsigned int *lcd_fb_ptr, unsigned int len)
 {
-	int y_s,x_s;
-	for(y_s=370; y_s<400; y_s++)
-	{
-		for(x_s=500; x_s<610; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;
-		}
-	}
-	for(y_s=380; y_s<390; y_s++)
-	{
-		for(x_s=505; x_s<605; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;
-		}
-	}
-	for(y_s=380; y_s<390; y_s++)
-	{
-		for(x_s=505; x_s<505+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; 
-		}
-	}
-	for(y_s=375; y_s<395; y_s++)
-	{
-		for(x_s=505+len-5; x_s<505+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; 
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 500, 370, 610, 400, 505, 380, 605, 390, len);
+    lcd_flush();
 }
 
-/*********清空全屏时的进度条*********/
 void clean_full_rate_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=450; y_s<479; y_s++)
-	{
-		for(x_s=0; x_s<650; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD; //底色
-		}
-	}
-	for(y_s=460; y_s<470; y_s++)
-	{
-		for(x_s=25; x_s<625; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;//进度条颜色
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 0, 450, 650, 479, 25, 460, 625, 470, 0);
+    lcd_flush();
 }
-/**************重画全屏时视频进度条***************/
-void redraw_full_rate_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len)
+
+void redraw_full_rate_frame_buf(unsigned int *lcd_fb_ptr, unsigned int len)
 {
-	int y_s,x_s;
-	if (len > 625)
-		len = 0;
-	for(y_s=450; y_s<479; y_s++)
-	{
-		for(x_s=0; x_s<650; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;//底色淡蓝色
-		}
-	}
-	for(y_s=460; y_s<470; y_s++)
-	{
-		for(x_s=25; x_s<625; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;//进度条底色 青色
-		}
-	}
-	for(y_s=460; y_s<470; y_s++)
-	{
-		for(x_s=25; x_s<25+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; //进度条 深蓝色
-		}
-	}
-	for(y_s=455; y_s<475; y_s++)
-	{
-		for(x_s=25+len-5; x_s<25+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; //进度条方块 深蓝色
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 0, 450, 650, 479, 25, 460, 625, 470, len);
+    lcd_flush();
 }
-/*********清空全屏时声音条*********/
+
 void clean_full_sound_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=450; y_s<479; y_s++)
-	{
-		for(x_s=680; x_s<799; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;
-		}
-	}
-	for(y_s=460; y_s<470; y_s++)
-	{
-		for(x_s=690; x_s<790; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 680, 450, 799, 479, 690, 460, 790, 470, 0);
+    lcd_flush();
 }
 
-/**************重画全屏时声音进度条***************/
-void redraw_full_sound_frame_buf(unsigned int *lcd_fb_ptr,unsigned int len)
+void redraw_full_sound_frame_buf(unsigned int *lcd_fb_ptr, unsigned int len)
 {
-	int y_s,x_s;
-	for(y_s=450; y_s<479; y_s++)
-	{
-		for(x_s=680; x_s<799; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x008DB6CD;
-		}
-	}
-	for(y_s=460; y_s<470; y_s++)
-	{
-		for(x_s=690; x_s<790; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x0000868B;
-		}
-	}
-	for(y_s=460; y_s<470; y_s++)
-	{
-		for(x_s=690; x_s<690+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; 
-		}
-	}
-	for(y_s=455; y_s<475; y_s++)
-	{
-		for(x_s=690+len-5; x_s<690+len; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x000000EE; 
-		}
-	}
-
+    draw_progress_bar(lcd_fb_ptr, 680, 450, 799, 479, 690, 460, 790, 470, len);
+    lcd_flush();
 }
-/*********清空左屏幕，黑屏*********/
+
 void clean_main_left_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=400; y_s<SCREEN_HEIGHT_MAX; y_s++)
-	{
-		for(x_s=0; x_s<610; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0x00000000;
-		}
-	}
+    fill_rect(lcd_fb_ptr, 0, 400, 610, SCREEN_HEIGHT_MAX, COLOR_BLACK);
+    lcd_flush();
 }
-/*********清空屏幕，全白屏*********/
+
 void clean_frame_buf(unsigned int *lcd_fb_ptr)
 {
-	int y_s,x_s;
-	for(y_s=0; y_s<SCREEN_HEIGHT_MAX; y_s++)
-	{
-		for(x_s=0; x_s<SCREEN_WIDTH_MAX; x_s++)
-		{
-			*(lcd_fb_ptr+SCREEN_WIDTH_MAX*y_s+x_s) = 0xffffffff;
-		}
-	}
+    fill_rect(lcd_fb_ptr, 0, 0, SCREEN_WIDTH_MAX, SCREEN_HEIGHT_MAX, COLOR_WHITE);
+    lcd_flush();
 }
-/************打开lcd，返回lcd文件描述符，并输出地址映射地址************/
+
 int open_lcd_device(unsigned int **lcd_fb_ptr)
 {
-	int lcd_fd;
+    int lcd_fd = open("/dev/fb0", O_RDWR);
+    if (lcd_fd == -1)
+    {
+        perror("open lcd device failed\n");
+        return -1;
+    }
 
-	lcd_fd = open("/dev/fb0", O_RDWR);
-	if(lcd_fd == -1)
-	{
-		perror("open lcd device failed\n");
-		return -1;
-	}
+    g_lcd_fb_ptr = mmap(NULL, FB_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, lcd_fd, 0);
+    if (g_lcd_fb_ptr == MAP_FAILED)
+    {
+        perror("map lcd_fb error\n");
+        close(lcd_fd);
+        return -1;
+    }
 
-	*lcd_fb_ptr = mmap( NULL, FB_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, lcd_fd, 0);
-	if(lcd_fb_ptr == MAP_FAILED)
-	{
-		perror("map lcd_fb error\n");
-		return -1;
-	}
+    g_back_buffer = malloc(FB_SIZE);
+    if (!g_back_buffer)
+    {
+        perror("malloc back buffer failed\n");
+        munmap(g_lcd_fb_ptr, FB_SIZE);
+        close(lcd_fd);
+        return -1;
+    }
 
-
-	return lcd_fd;
+    *lcd_fb_ptr = g_back_buffer;
+    return lcd_fd;
 }
-/**********关闭lcd文件描述符，关闭内存映射地址************/
-int close_lcd_device(int lcd_fd, unsigned int *lcd_fb_ptr,linklist_t head_node)
+
+int close_lcd_device(int lcd_fd, linklist_t head_node)
 {
-	
-	
-	linklist_t pos, n;
-	list_for_each_entry_safe(pos, n, &(head_node->list), list)
-	{
-		printf("file name = %s\n",pos->info.file_name);  
+    linklist_t pos, n;
+    list_for_each_entry_safe(pos, n, &(head_node->list), list)
+    {
+        printf("file name = %s\n", pos->info.file_name);
+        free(pos);
+    }
 
-		free(pos);
-	}
-	
-	free(head_node);
-	munmap(lcd_fb_ptr, FB_SIZE);
-
-	return close(lcd_fd);
+    free(head_node);
+    free(g_back_buffer);
+    munmap(g_lcd_fb_ptr, FB_SIZE);
+    return close(lcd_fd);
 }
 

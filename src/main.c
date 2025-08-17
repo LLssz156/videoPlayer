@@ -107,7 +107,7 @@ int main(int argc, const char *argv[])
 	pthread_join(get_video_info_tid,NULL);
 	
 	/*************关闭lcd，删除视频文件链表***********/
-	close_lcd_device(lcd_fd, p_wLcd_fb_ptr,g_video_head_node);
+        close_lcd_device(lcd_fd, g_video_head_node);
 
 	return 0;
 }     

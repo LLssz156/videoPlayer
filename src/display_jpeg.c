@@ -21,6 +21,7 @@ Modification:
 2. ...
 *************************************************/
 #include <display_jpeg.h>
+#include <lcd.h>
 
 extern JSAMPLE * image_buffer;	/* Points to large array of R,G,B-order data */
 extern int image_height;	/* Number of rows in image */
@@ -249,9 +250,9 @@ void draw_lcd_jpeg_window_shades (unsigned int y_s,unsigned int y_end,unsigned i
 函数名称:   display_video_jpeg_picture   
 功能: 根据不同指令运动不同特效显示bmp图片,并将图片的宽度高度改为匹配lcd的宽度高度，实现图片基于lcd的自动缩放
 被本函数调用的函数清单: 
-					draw_lcd_jpeg_snow(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
-					draw_lcd_jpeg_window_shades(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
-					draw_lcd_jpeg_normal(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
+        draw_lcd_jpeg_snow(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
+                                        draw_lcd_jpeg_window_shades(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
+        draw_lcd_jpeg_normal(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
 调用本函数的函数清单: file_list.c->right_display_picture
 					file_list.c->int display_all_jpeg(const unsigned int *lcd_fb_ptr,const linklist_t g_head_node)
 输入参数说明，包括每个参数的作用、取值说明及参数间关系：ptr：指向包含文件信息的链表结构体的指针  lcd_ptr：lcd内存映射地址
@@ -342,7 +343,8 @@ int display_video_jpeg_picture(linklist_t ptr,unsigned int *lcd_ptr,unsigned int
 	}
 	if (g_wPrint_type == 0)
 	{
-		draw_lcd_jpeg_normal(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
+        draw_lcd_jpeg_normal(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
+        lcd_flush();
 	}
 	/****************得到新的宽度，高度，像素数据******************/
 	ptr->info.pictureInfo.picture_width = new_width;
@@ -406,9 +408,10 @@ int display_material_jpeg_picture(jpeg_linklist_t ptr,unsigned int *lcd_ptr,unsi
 	x_end = x_center + (new_width)/2;
 	y_end = y_center + (new_height)/2; 
 	
-	draw_lcd_jpeg_normal(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
-	
-	/****************得到新的宽度，高度，像素数据******************/
+        draw_lcd_jpeg_normal(y_s,y_end,x_s,x_end,new_pic_buf,lcd_ptr);
+        lcd_flush();
+
+        /****************得到新的宽度，高度，像素数据******************/
 	ptr->info.picture_width = new_width;
 	ptr->info.picture_height = new_height;
 	char* tmp_buf;

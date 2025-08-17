@@ -1,0 +1,6 @@
+#pragma once
+#define COLOR_BG       0x008DB6CD
+#define COLOR_BAR_BG   0x0000868B
+#define COLOR_BAR_FILL 0x000000EE
+#define COLOR_BLACK    0x00000000
+#define COLOR_WHITE    0xFFFFFFFF
